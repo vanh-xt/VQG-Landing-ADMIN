@@ -1,0 +1,33 @@
+@import "tailwindcss";
+@import "@fontsource/be-vietnam-pro/400.css";
+@import "@fontsource/be-vietnam-pro/500.css";
+@import "@fontsource/be-vietnam-pro/600.css";
+
+@theme {
+  --color-ink: #161d18;
+  --color-ink-2: #1f2822;
+  --color-moss: #a9c08a;
+  --color-moss-deep: #5f7a47;
+  --color-paper: #f6f7f4;
+  --color-line: #e2e6df;
+  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
+}
+
+html { font-family: var(--font-sans); background: var(--color-paper); color: var(--color-ink); -webkit-font-smoothing: antialiased; }
+body { font-size: 14px; }
+
+@layer components {
+  .btn { @apply inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-line bg-white px-3.5 text-sm font-medium text-ink transition hover:bg-paper disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply border-ink bg-ink text-white hover:bg-ink-2; }
+  .btn-danger { @apply border-red-200 bg-white text-red-700 hover:bg-red-50; }
+  .btn-sm { @apply h-7 px-2.5 text-xs; }
+  .input { @apply h-9 w-full rounded-lg border border-line bg-white px-3 text-sm outline-none transition placeholder:text-ink/35 focus:border-moss-deep focus:ring-2 focus:ring-moss/40 disabled:bg-paper; }
+  textarea.input { @apply h-auto min-h-20 py-2 leading-relaxed; }
+  .label { @apply mb-1 block text-xs font-medium text-ink/60; }
+  .card { @apply rounded-xl border border-line bg-white; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium; }
+  .table { @apply w-full text-left text-sm; }
+  .table th { @apply border-b border-line px-3 py-2 text-xs font-medium text-ink/55; }
+  .table td { @apply border-b border-line px-3 py-2 align-middle; }
+  .table tr:last-child td { @apply border-b-0; }
+}
