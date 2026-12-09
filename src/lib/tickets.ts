@@ -93,11 +93,13 @@ export function getTicket(id: number) {
 
 export function changeStatus(id: number, to: Status, userId: number, note = "", now = Date.now()) {
   tx(db(), () => {
-    const t = one<{ status: Status }>("SELECT status FROM tickets WHERE id = ?", id);
+    const t = one<{ status: Status; assignee_id: number | null }>("SELECT status, assignee_id FROM tickets WHERE id = ?", id);
     if (!t) throw new HttpError(404, "Không có đơn này");
     if (!NEXT[t.status].includes(to)) throw new HttpError(400, `Không chuyển được từ «${STATUS_LABEL[t.status]}» sang «${STATUS_LABEL[to]}»`);
-    run("UPDATE tickets SET status = ?, updated_at = ?, assignee_id = COALESCE(assignee_id, CASE WHEN ? = 'received' THEN ? END) WHERE id = ?", to, now, to, userId, id);
+    run("UPDATE tickets SET status = ?, updated_at = ? WHERE id = ?", to, now, id);
     run("INSERT INTO ticket_events (ticket_id, type, from_value, to_value, note, user_id, at) VALUES (?, 'status', ?, ?, ?, ?, ?)", id, t.status, to, note.trim().slice(0, 2000), userId, now);
+    // tiếp nhận đơn chưa ai phụ trách → người tiếp nhận phụ trách luôn
+    if (to === "received" && !t.assignee_id) assign(id, userId, userId, now);
   });
 }
 

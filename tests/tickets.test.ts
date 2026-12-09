@@ -90,6 +90,7 @@ test("đổi trạng thái theo luồng; nhảy cóc Mới → Hoàn tất → 4
   assert.equal(t.status, "done");
   assert.deepEqual(t.events.filter((e) => e.type === "status").map((e) => e.to_value), ["received", "processing", "done"]);
   assert.equal(t.events.at(-1)!.note, "Đã chốt tour ngày 20/12");
+  assert.ok(t.events.some((e) => e.type === "assign" && e.to_value === "Nhân viên A"), "tự giao cho người tiếp nhận, có ghi vào dòng thời gian");
 });
 
 test("giao người phụ trách, ghi chú nội bộ; dòng thời gian không sửa được", async () => {

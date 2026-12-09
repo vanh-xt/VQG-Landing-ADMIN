@@ -12,10 +12,11 @@ const dm = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
 const DEVICE: Record<string, string> = { mobile: "Điện thoại", tablet: "Máy tính bảng", desktop: "Máy tính" };
 const LANG: Record<string, string> = { vi: "Tiếng Việt", en: "Tiếng Anh" };
 
+/** Trần trục là số chẵn đẹp để vạch giữa cũng là số nguyên (đếm người không có 2,5) */
 function niceMax(v: number) {
-  if (v <= 5) return 5;
+  if (v <= 4) return 4;
   const p = 10 ** Math.floor(Math.log10(v));
-  return [1, 2, 2.5, 5, 10].map((m) => m * p).find((m) => m >= v)!;
+  return [1, 2, 4, 6, 8, 10].map((m) => m * p).find((m) => m >= v)!;
 }
 
 function Columns({ days, metric }: { days: S["days"]; metric: "visitors" | "views" }) {
