@@ -10,7 +10,8 @@
     "admin:create": "tsx scripts/create-admin.ts",
     "backup": "node scripts/backup.mjs",
     "test": "tsx --tsconfig tests/tsconfig.json --test tests/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tests",
+    "import:photos": "tsx scripts/import-photos.ts"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "^5.3.1",

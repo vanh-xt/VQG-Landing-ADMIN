@@ -1,6 +1,18 @@
 {
   "//": "Test dùng tsconfig này để import thẳng code web khách: @/ trỏ về src của web. Code webadmin KHÔNG dùng @/ (chỉ đường dẫn tương đối).",
   "extends": "../tsconfig.json",
-  "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["../../vung-dat-ngap-nuoc-source/src/*"] } },
-  "include": ["**/*.ts", "../src/**/*.ts"]
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": [
+        "../../vung-dat-ngap-nuoc-source/src/*"
+      ]
+    },
+    "noEmit": true,
+    "allowImportingTsExtensions": true
+  },
+  "include": [
+    "**/*.ts",
+    "../scripts/**/*.ts"
+  ]
 }

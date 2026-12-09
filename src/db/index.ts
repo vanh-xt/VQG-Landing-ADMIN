@@ -53,6 +53,10 @@ export function tx<T>(d: Db, fn: () => T): T {
   }
 }
 
-export const one = <T>(sql: string, ...p: SQLInputValue[]) => db().prepare(sql).get(...p) as T | undefined;
-export const all = <T>(sql: string, ...p: SQLInputValue[]) => db().prepare(sql).all(...p) as T[];
+// node:sqlite trả object không có prototype → chép sang object thường (Next mới chịu đưa xuống trình duyệt)
+export const one = <T>(sql: string, ...p: SQLInputValue[]) => {
+  const r = db().prepare(sql).get(...p);
+  return (r ? { ...r } : undefined) as T | undefined;
+};
+export const all = <T>(sql: string, ...p: SQLInputValue[]) => db().prepare(sql).all(...p).map((r) => ({ ...r })) as T[];
 export const run = (sql: string, ...p: SQLInputValue[]) => db().prepare(sql).run(...p);

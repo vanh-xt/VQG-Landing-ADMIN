@@ -25,9 +25,20 @@ body { font-size: 14px; }
   textarea.input { @apply h-auto min-h-20 py-2 leading-relaxed; }
   .label { @apply mb-1 block text-xs font-medium text-ink/60; }
   .card { @apply rounded-xl border border-line bg-white; }
-  .chip { @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium; }
+  .chip { @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium; }
   .table { @apply w-full text-left text-sm; }
   .table th { @apply border-b border-line px-3 py-2 text-xs font-medium text-ink/55; }
   .table td { @apply border-b border-line px-3 py-2 align-middle; }
   .table tr:last-child td { @apply border-b-0; }
 }
+
+/* Khung soạn thảo Tiptap */
+.rich-content { font-size: 15px; line-height: 1.7; }
+.rich-content p + p, .rich-content p + h2, .rich-content ul + p, .rich-content blockquote + p { margin-top: 0.75em; }
+.rich-content h2 { font-size: 1.2em; font-weight: 600; margin: 1em 0 0.3em; }
+.rich-content ul { list-style: disc; padding-left: 1.4em; margin: 0.5em 0; }
+.rich-content blockquote { border-left: 3px solid var(--color-moss); padding-left: 0.9em; color: color-mix(in srgb, var(--color-ink) 70%, transparent); font-style: italic; margin: 0.75em 0; }
+.rich-content a { color: var(--color-moss-deep); text-decoration: underline; }
+.rich-content img { max-width: 100%; border-radius: 8px; margin: 0.75em 0; }
+.rich-content img.ProseMirror-selectednode { outline: 3px solid var(--color-moss); }
+.rich-content p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: #aaa; float: left; height: 0; pointer-events: none; }

@@ -13,7 +13,7 @@ export function freshDb() {
   return dir;
 }
 
-export function req(url: string, init: RequestInit & { cookie?: string; body?: unknown } = {}) {
+export function req(url: string, init: Omit<RequestInit, "body"> & { cookie?: string; body?: unknown } = {}) {
   const { cookie, body, ...rest } = init;
   const headers = new Headers(rest.headers);
   if (cookie) headers.set("cookie", cookie);
@@ -21,7 +21,7 @@ export function req(url: string, init: RequestInit & { cookie?: string; body?: u
   return new Request("http://localhost:3001" + url, {
     ...rest,
     headers,
-    body: body === undefined ? undefined : typeof body === "string" || body instanceof FormData ? body : JSON.stringify(body),
+    body: body === undefined ? undefined : typeof body === "string" || body instanceof FormData ? (body as BodyInit) : JSON.stringify(body),
   });
 }
 

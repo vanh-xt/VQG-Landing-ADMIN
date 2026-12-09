@@ -24,6 +24,8 @@ export function mergeEn(vi: unknown, en: unknown): unknown {
 
 /** Ảnh tải lên lưu dạng "/api/media/<id>": web ở máy khác nên phải thành địa chỉ đầy đủ */
 function absolutize(v: unknown, base: string): unknown {
+  // ảnh chèn trong thân bài: "![mô tả](/api/media/…)"
+  if (typeof v === "string") return v.includes("](/api/media/") ? v.replaceAll("](/api/media/", `](${base}/api/media/`) : v;
   if (Array.isArray(v)) return v.map((x) => absolutize(x, base));
   if (v && typeof v === "object") {
     const o = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, absolutize(x, base)]));
@@ -57,8 +59,24 @@ export function buildSite(lang: Lang, publicBase = process.env.ADMIN_PUBLIC_URL 
   };
 
   const photoOrNull = (o: Obj, k: string) => (o[k] ? o[k] : null);
-  const site = {
-    version: 1 as const,
+  const site: {
+    version: 1;
+    lang: Lang;
+    generatedAt: string;
+    site: Obj | null;
+    stats: Obj[];
+    texts: Record<string, string>;
+    servicePages: Record<string, { title: string; lead: string; bg: Obj | null } | null>;
+    routes: Obj[];
+    places: Obj[];
+    services: Record<string, Obj[]>;
+    amenities: Obj[];
+    news: Obj[];
+    species: Obj[];
+    conservation: Obj[];
+    pages: Record<string, Obj>;
+  } = {
+    version: 1,
     lang,
     generatedAt: new Date().toISOString(),
     site: settings ? (settings.site as Obj) : null,
