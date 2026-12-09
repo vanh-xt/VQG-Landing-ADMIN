@@ -9,7 +9,8 @@ import Image from "@tiptap/extension-image";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useEffect, useRef, useState } from "react";
-import { fromDoc, safeHref, textLength, toDoc, type Mode, type PMNode } from "../lib/richtext";
+import { FONTS, fromDoc, safeHref, textLength, toDoc, type Mode, type PMNode } from "../lib/richtext";
+import { Font } from "./tiptap-font";
 import { photoUrl } from "../shared/groups";
 import MediaPicker from "./MediaPicker";
 import { Video } from "./tiptap-video";
@@ -61,6 +62,7 @@ function Toolbar({ editor, mode }: { editor: Editor; mode: Mode }) {
       h2: e.isActive("heading", { level: 2 }),
       ul: e.isActive("bulletList"),
       quote: e.isActive("blockquote"),
+      font: (e.getAttributes("font").font as string | undefined) ?? "",
       undo: e.can().undo(),
       redo: e.can().redo(),
     }),
@@ -85,6 +87,28 @@ function Toolbar({ editor, mode }: { editor: Editor; mode: Mode }) {
   }
   return (
     <div className="sticky top-[85px] z-10 flex flex-wrap items-center gap-0.5 border-b border-line bg-white px-1.5 py-1">
+      <select
+        aria-label="Font chữ"
+        title="Font chữ cho phần đang bôi đen"
+        value={s.font}
+        onChange={(e) => {
+          const v = e.target.value;
+          e.currentTarget.blur();
+          if (v) editor.chain().focus().setFont(v).run();
+          else editor.chain().focus().unsetFont().run();
+          // trả con trỏ về khung soạn thảo để gõ tiếp (không thì phím gõ sẽ đổi font trong ô chọn)
+          requestAnimationFrame(() => editor.commands.focus());
+        }}
+        className="mr-1 h-7 max-w-44 rounded border border-line bg-white px-1.5 text-[12px] text-ink/80 outline-none focus:border-moss-deep"
+        style={{ fontFamily: FONTS.find((f) => f.key === s.font)?.family }}
+      >
+        <option value="" style={{ fontFamily: "var(--font-sans)" }}>Font mặc định</option>
+        {[...new Set(FONTS.map((f) => f.group))].map((g) => (
+          <optgroup key={g} label={g}>
+            {FONTS.filter((f) => f.group === g).map((f) => <option key={f.key} value={f.key} style={{ fontFamily: f.family }}>{f.label}</option>)}
+          </optgroup>
+        ))}
+      </select>
       <Btn label="Đậm (Ctrl+B)" on={s.bold} onClick={() => editor.chain().focus().toggleBold().run()}><b>B</b></Btn>
       <Btn label="Nghiêng (Ctrl+I)" on={s.italic} onClick={() => editor.chain().focus().toggleItalic().run()}><i className="font-serif">I</i></Btn>
       <Btn label="Chèn / sửa link" on={s.link} onClick={setLink}><I d={ICON.link} /></Btn>
@@ -127,6 +151,8 @@ function Toolbar({ editor, mode }: { editor: Editor; mode: Mode }) {
 
 export default function RichEditor({ mode, value, onChange, label, max, tone }: Props) {
   const last = useRef<string>(JSON.stringify(value ?? (mode === "inline" ? "" : [])));
+  /** Các giá trị chính khung này đã gửi ra. Form có thể trả lại giá trị cũ hơn (render trễ) – không được nạp đè lên chữ đang gõ. */
+  const emitted = useRef(new Set<string>());
   const [len, setLen] = useState(textLength(value));
   const editor = useEditor({
     immediatelyRender: false,
@@ -149,6 +175,7 @@ export default function RichEditor({ mode, value, onChange, label, max, tone }: 
         link: mode === "plain" ? false : { openOnClick: false, autolink: true, isAllowedUri: (u) => !!safeHref(u) },
       }),
       ...(mode === "article" ? [Image.configure({ inline: false }), Video] : []),
+      ...(mode === "plain" ? [] : [Font]),
     ],
     content: toDoc(mode, value),
     editorProps: {
@@ -162,6 +189,8 @@ export default function RichEditor({ mode, value, onChange, label, max, tone }: 
       setLen(textLength(v));
       if (s !== last.current) {
         last.current = s;
+        emitted.current.add(s);
+        if (emitted.current.size > 200) emitted.current.delete(emitted.current.values().next().value!);
         onChange(v);
       }
     },
@@ -170,7 +199,8 @@ export default function RichEditor({ mode, value, onChange, label, max, tone }: 
   // Giá trị đổi từ ngoài (vd khôi phục) → nạp lại khung
   useEffect(() => {
     const s = JSON.stringify(value ?? (mode === "inline" ? "" : []));
-    if (!editor || s === last.current) return;
+    if (!editor || s === last.current || emitted.current.has(s)) return;
+    if (s === JSON.stringify(fromDoc(mode, editor.getJSON() as PMNode))) return;
     last.current = s;
     editor.commands.setContent(toDoc(mode, value), { emitUpdate: false });
     setLen(textLength(value));

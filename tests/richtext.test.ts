@@ -75,3 +75,21 @@ test("video có link lạ bị bỏ; video không có trong chế độ inline/p
   assert.deepEqual(fromDoc("article", doc), ["!video[ok](https://cdn.example.com/clip.mp4)"]);
   assert.equal(fromDoc("inline", doc), "");
 });
+
+test("font: đoạn có font riêng, bên trong vẫn đậm / nghiêng / link được, đi qua lại không đổi", () => {
+  const s = "Mở đầu {{f:lora|đoạn dùng Lora có **đậm** và [link](/ban-do/)}} rồi về font thường.\n\n{{f:dancing|Chúc bạn chuyến đi vui!}}";
+  assert.equal(round("inline", s), s);
+  const a = ["## {{f:playfair|Mùa chim}}", "- {{f:merriweather|Ống nhòm}}", "Đoạn {{f:serif|*nghiêng có chân*}}."];
+  assert.deepEqual(round("article", a), a);
+});
+
+test("font: gộp chữ liền nhau cùng font; font lạ hoặc chế độ plain thì bỏ font, giữ chữ", () => {
+  const doc = { type: "doc", content: [{ type: "paragraph", content: [
+    { type: "text", text: "Một ", marks: [{ type: "font", attrs: { font: "lora" } }] },
+    { type: "text", text: "hai", marks: [{ type: "font", attrs: { font: "lora" } }, { type: "bold" }] },
+    { type: "text", text: " ba", marks: [{ type: "font", attrs: { font: "comic-sans" } }] },
+  ] }] };
+  assert.equal(fromDoc("inline", doc), "{{f:lora|Một **hai**}} ba");
+  assert.deepEqual(fromDoc("plain", doc), ["Một hai ba"]);
+  assert.equal(fromDoc("inline", toDoc("inline", "{{f:comic-sans|chữ}}")), "{{f:comic-sans|chữ}}".replace(/\{\{f:comic-sans\|(.*)\}\}/, "$1"));
+});

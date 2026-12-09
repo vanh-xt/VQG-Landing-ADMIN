@@ -1,7 +1,7 @@
 /**
  * Chuyển qua lại giữa văn bản Tiptap (ProseMirror JSON) và dạng chữ gọn web khách hiểu
  * (web: components/Modules.tsx – Inline, và ArticleBody của trang tin):
- *   **đậm**   *nghiêng*   [chữ](https://… hoặc /đường-dẫn)
+ *   **đậm**   *nghiêng*   [chữ](https://… hoặc /đường-dẫn)   {{f:lora|chữ font riêng, bên trong vẫn **đậm** được}}
  *   inline : một chuỗi, các đoạn cách nhau một dòng trống
  *   plain  : mảng đoạn văn, không định dạng
  *   article: mảng khối – đoạn, "## tiêu đề", "- mục danh sách", "> trích dẫn", "![mô tả](ảnh)",
@@ -49,12 +49,67 @@ export function safeVideo(s: unknown): string | null {
   return null;
 }
 
+/**
+ * Font chọn được trong khung soạn thảo – chỉ font có đủ bộ chữ tiếng Việt (đã kiểm từng gói @fontsource).
+ * `pkg`: gói @fontsource để scripts/build-fonts.mjs chép file font sang admin và web; `w`: độ đậm có sẵn.
+ * Web khách dùng đúng danh sách này (chép sang src/lib/editor-fonts.ts bằng build-fonts).
+ */
+export const FONTS = [
+  // Không chân
+  { key: "roboto", label: "Roboto", group: "Không chân", family: "Roboto, sans-serif", pkg: "roboto", w: [400, 700] },
+  { key: "open-sans", label: "Open Sans", group: "Không chân", family: '"Open Sans", sans-serif', pkg: "open-sans", w: [400, 700] },
+  { key: "montserrat", label: "Montserrat", group: "Không chân", family: "Montserrat, sans-serif", pkg: "montserrat", w: [400, 700] },
+  { key: "inter", label: "Inter", group: "Không chân", family: "Inter, sans-serif", pkg: "inter", w: [400, 700] },
+  { key: "nunito", label: "Nunito", group: "Không chân", family: "Nunito, sans-serif", pkg: "nunito", w: [400, 700] },
+  { key: "noto-sans", label: "Noto Sans", group: "Không chân", family: '"Noto Sans", sans-serif', pkg: "noto-sans", w: [400, 700] },
+  { key: "quicksand", label: "Quicksand", group: "Không chân", family: "Quicksand, sans-serif", pkg: "quicksand", w: [400, 700] },
+  { key: "lexend", label: "Lexend", group: "Không chân", family: "Lexend, sans-serif", pkg: "lexend", w: [400, 700] },
+  // Có chân
+  { key: "serif", label: "Cormorant (font tiêu đề của web)", group: "Có chân", family: '"Cormorant Garamond", Georgia, serif', pkg: "cormorant-garamond", w: [400, 700] },
+  { key: "lora", label: "Lora", group: "Có chân", family: "Lora, Georgia, serif", pkg: "lora", w: [400, 700] },
+  { key: "merriweather", label: "Merriweather", group: "Có chân", family: "Merriweather, Georgia, serif", pkg: "merriweather", w: [400, 700] },
+  { key: "noto-serif", label: "Noto Serif", group: "Có chân", family: '"Noto Serif", Georgia, serif', pkg: "noto-serif", w: [400, 700] },
+  { key: "eb-garamond", label: "EB Garamond", group: "Có chân", family: '"EB Garamond", Georgia, serif', pkg: "eb-garamond", w: [400, 700] },
+  { key: "source-serif", label: "Source Serif", group: "Có chân", family: '"Source Serif 4", Georgia, serif', pkg: "source-serif-4", w: [400, 700] },
+  { key: "roboto-slab", label: "Roboto Slab", group: "Có chân", family: '"Roboto Slab", Georgia, serif', pkg: "roboto-slab", w: [400, 700] },
+  // Tiêu đề
+  { key: "playfair", label: "Playfair Display", group: "Tiêu đề", family: '"Playfair Display", Georgia, serif', pkg: "playfair-display", w: [400, 700] },
+  { key: "oswald", label: "Oswald", group: "Tiêu đề", family: "Oswald, sans-serif", pkg: "oswald", w: [400, 700] },
+  { key: "josefin", label: "Josefin Sans", group: "Tiêu đề", family: '"Josefin Sans", sans-serif', pkg: "josefin-sans", w: [400, 700] },
+  // Viết tay
+  { key: "dancing", label: "Dancing Script", group: "Viết tay", family: '"Dancing Script", cursive', pkg: "dancing-script", w: [400, 700] },
+  { key: "pacifico", label: "Pacifico", group: "Viết tay", family: "Pacifico, cursive", pkg: "pacifico", w: [400] },
+  { key: "patrick-hand", label: "Patrick Hand", group: "Viết tay", family: '"Patrick Hand", cursive', pkg: "patrick-hand", w: [400] },
+] as const;
+export type FontKey = (typeof FONTS)[number]["key"];
+export const isFont = (k: unknown): k is FontKey => FONTS.some((f) => f.key === k);
+const FONT_RE = /\{\{f:([a-z-]+)\|(.+?)\}\}/g;
+
 /* ---------- chữ gọn → Tiptap ---------- */
 const INLINE_RE = /\*\*(.+?)\*\*|\*(.+?)\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]*)\)/g;
 
 function parseInline(text: string, marks: boolean): PMNode[] {
   if (!text) return [];
-  if (!marks) return [{ type: "text", text }];
+  if (!marks) return [{ type: "text", text: text.replace(FONT_RE, "$2") }];
+  // tách đoạn font trước, phần trong font vẫn có đậm / nghiêng / link
+  const out: PMNode[] = [];
+  let last = 0;
+  let m: RegExpExecArray | null;
+  FONT_RE.lastIndex = 0;
+  const re = new RegExp(FONT_RE.source, "g");
+  while ((m = re.exec(text))) {
+    if (m.index > last) out.push(...parseMarks(text.slice(last, m.index)));
+    const inner = parseMarks(m[2]);
+    const key = m[1];
+    out.push(...(isFont(key) ? inner.map((n) => ({ ...n, marks: [...(n.marks ?? []), { type: "font", attrs: { font: key } }] })) : inner));
+    last = re.lastIndex;
+  }
+  if (last < text.length) out.push(...parseMarks(text.slice(last)));
+  return out;
+}
+
+function parseMarks(text: string): PMNode[] {
+  if (!text) return [];
   const out: PMNode[] = [];
   let last = 0;
   let m: RegExpExecArray | null;
@@ -108,9 +163,32 @@ export function toDoc(mode: Mode, value: string | string[] | undefined | null): 
 
 /* ---------- Tiptap → chữ gọn ---------- */
 // Dấu * thường trong chữ sẽ bị web hiểu là in nghiêng → đổi sang ∗ (trông y hệt)
-const plainText = (s: string) => s.replace(/\*/g, "∗").replace(/\s+/g, " ");
+const plainText = (s: string) => s.replace(/\*/g, "∗").replace(/\{\{/g, "{ {").replace(/\s+/g, " ");
 
 function inlineOf(nodes: PMNode[] | undefined, marks: boolean): string {
+  if (!marks) return marksOf(nodes, false);
+  // gom các đoạn chữ liền nhau cùng font thành một {{f:…|…}}
+  const fontOf = (n: PMNode) => {
+    const k = n.marks?.find((m) => m.type === "font")?.attrs?.font;
+    return isFont(k) ? k : "";
+  };
+  let out = "";
+  const list = nodes ?? [];
+  for (let i = 0; i < list.length; ) {
+    const f = fontOf(list[i]);
+    let j = i;
+    while (j < list.length && fontOf(list[j]) === f) j++;
+    const inner = marksOf(list.slice(i, j), true, false);
+    if (f && inner.trim()) {
+      const [, lead, core, trail] = inner.match(/^(\s*)(.*?)(\s*)$/s)!;
+      out += `${lead}{{f:${f}|${core}}}${trail}`;
+    } else out += inner;
+    i = j;
+  }
+  return out.replace(/\*\*\*\*/g, "").trim();
+}
+
+function marksOf(nodes: PMNode[] | undefined, marks: boolean, trim = true): string {
   let out = "";
   for (const n of nodes ?? []) {
     if (n.type === "hardBreak") {
@@ -134,7 +212,8 @@ function inlineOf(nodes: PMNode[] | undefined, marks: boolean): string {
     else out += t;
   }
   // ghép hai đoạn đậm liền nhau "**a****b**" → "**ab**"
-  return out.replace(/\*\*\*\*/g, "").trim();
+  out = out.replace(/\*\*\*\*/g, "");
+  return trim ? out.trim() : out;
 }
 
 export function fromDoc(mode: Mode, doc: PMNode): string | string[] {

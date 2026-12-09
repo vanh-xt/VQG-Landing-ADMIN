@@ -12,5 +12,5 @@ export function proxy(req: NextRequest) {
 
 export const config = {
   // Bỏ qua: API (tự kiểm), trang đăng nhập, file tĩnh, ảnh công khai
-  matcher: ["/((?!api|login|_next|favicon.ico|media).*)"],
+  matcher: ["/((?!api|login|_next|favicon.ico|media|editor-fonts).*)"],
 };
