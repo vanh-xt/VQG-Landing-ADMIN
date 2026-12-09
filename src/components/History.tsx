@@ -5,7 +5,8 @@ import { api } from "./api";
 type Rev = { id: number; version: number; action: string; visible: number; at: number; by_name: string | null };
 const ACTION: Record<string, string> = { create: "Tạo", update: "Sửa", show: "Hiện", hide: "Ẩn", delete: "Xoá", restore: "Khôi phục" };
 
-export const fmtTime = (t: number) => new Date(t).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+import { fmtTime } from "./time";
+export { fmtTime };
 
 export default function History({ grp, slug, onClose, onRestored }: { grp: string; slug: string; onClose: () => void; onRestored: () => void }) {
   const [revs, setRevs] = useState<Rev[] | null>(null);
