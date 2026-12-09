@@ -51,3 +51,27 @@ test("giá trị rỗng / undefined không lỗi", () => {
   assert.equal(round("inline", ""), "");
   assert.deepEqual(fromDoc("article", toDoc("article", undefined)), []);
 });
+
+test("article: chữ > ảnh > chữ > video > chữ > YouTube đi qua lại không đổi", () => {
+  const a = [
+    "Mở đầu bài.",
+    "![Đàn cò trên bãi](/api/media/abc123def456)",
+    "Đoạn giữa.",
+    "!video[Cò mỏ thìa kiếm ăn](/api/media/vid123vid456)",
+    "Đoạn sau video.",
+    "!video[Phim giới thiệu](https://www.youtube.com/watch?v=dQw4w9WgXcQ)",
+    "!video[](/videos/hero-720.mp4)",
+    "Kết bài.",
+  ];
+  assert.deepEqual(round("article", a), a);
+});
+
+test("video có link lạ bị bỏ; video không có trong chế độ inline/plain", () => {
+  const doc = { type: "doc", content: [
+    { type: "video", attrs: { src: "javascript:alert(1)", caption: "x" } },
+    { type: "video", attrs: { src: "https://evil.example/a.exe", caption: "x" } },
+    { type: "video", attrs: { src: "https://cdn.example.com/clip.mp4", caption: "ok" } },
+  ] };
+  assert.deepEqual(fromDoc("article", doc), ["!video[ok](https://cdn.example.com/clip.mp4)"]);
+  assert.equal(fromDoc("inline", doc), "");
+});

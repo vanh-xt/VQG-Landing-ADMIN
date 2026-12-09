@@ -81,3 +81,43 @@ test("ảnh không ai dùng thì xoá được, file biến mất", async () => 
   assert.equal((await MediaOne.DELETE(req("/x", { method: "DELETE", cookie }), P(m.id))).status, 200);
   assert.equal((await PublicFile.GET(req("/x"), P(m.id))).status, 404);
 });
+
+const mp4 = () => {
+  const b = Buffer.alloc(4096);
+  b.writeUInt32BE(32, 0);
+  b.write("ftypisom", 4, "ascii");
+  for (let i = 32; i < b.length; i++) b[i] = i % 251;
+  return b;
+};
+
+test("tải video MP4 lên: giữ nguyên file, trả về mã video", async () => {
+  const r = await upload(form(mp4(), "co.mp4", "video/mp4", { alt: "Cò mỏ thìa kiếm ăn", author: "VQG" }));
+  assert.equal(r.status, 201);
+  const m = (await r.json()) as { id: string; mime: string; bytes: number };
+  assert.equal(m.mime, "video/mp4");
+  assert.equal(m.bytes, 4096);
+  vid = m.id;
+});
+let vid = "";
+
+test("video trả theo đoạn (Range) để tua được", async () => {
+  const r = await PublicFile.GET(req(`/api/media/${vid}`, { headers: { range: "bytes=100-199" } }), P(vid));
+  assert.equal(r.status, 206);
+  assert.equal(r.headers.get("content-range"), "bytes 100-199/4096");
+  assert.equal(r.headers.get("accept-ranges"), "bytes");
+  const buf = Buffer.from(await r.arrayBuffer());
+  assert.equal(buf.length, 100);
+  assert.equal(buf[0], 100 % 251);
+  const bad = await PublicFile.GET(req(`/api/media/${vid}`, { headers: { range: "bytes=9999-" } }), P(vid));
+  assert.equal(bad.status, 416);
+  const full = await PublicFile.GET(req(`/api/media/${vid}`), P(vid));
+  assert.equal(full.status, 200);
+  assert.equal(full.headers.get("content-type"), "video/mp4");
+});
+
+test("ảnh / video chèn GIỮA thân bài cũng tính là đang dùng, không xoá được", async () => {
+  saveItem("tin-tuc", { data: { title: "Bài có video giữa", date: "09/12/2026", tag: "", excerpt: "", photo: { id: "18643030", alt: "a", author: "b" }, body: ["Mở đầu", `!video[clip](/api/media/${vid})`, "Kết"] } }, null);
+  assert.equal((await MediaOne.DELETE(req("/x", { method: "DELETE", cookie }), P(vid))).status, 409);
+  const site = buildSite("vi").news.find((n) => n.title === "Bài có video giữa") as { body: string[] };
+  assert.equal(site.body[1], `!video[clip](http://localhost:3001/api/media/${vid})`);
+});

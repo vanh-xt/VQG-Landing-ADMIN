@@ -1,4 +1,5 @@
 "use client";
+import Portal from "./Portal";
 import { useEffect, useState } from "react";
 import { api } from "./api";
 
@@ -15,6 +16,7 @@ export default function History({ grp, slug, onClose, onRestored }: { grp: strin
     api<{ revisions: Rev[] }>(`/api/admin/content/${grp}/${slug}/history`).then((r) => setRevs(r.revisions), (e) => setErr(e.message));
   }, [grp, slug]);
   return (
+    <Portal>
     <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onClick={onClose}>
       <div className="h-full w-full max-w-md overflow-y-auto bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Lịch sử chỉnh sửa">
         <div className="mb-4 flex items-center justify-between">
@@ -51,5 +53,6 @@ export default function History({ grp, slug, onClose, onRestored }: { grp: strin
         </ol>
       </div>
     </div>
+    </Portal>
   );
 }

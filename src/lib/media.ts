@@ -10,11 +10,18 @@ import { HttpError } from "./http";
 import type { Photo } from "../shared/groups";
 
 export const MAX_UPLOAD = 15 * 1024 * 1024;
+export const MAX_VIDEO = 300 * 1024 * 1024;
 const MAX_WIDTH = 2400;
 
 export const storageDir = () => resolve(process.cwd(), process.env.STORAGE_DIR || "storage");
 
 export type Media = { id: string; file: string; mime: string; width: number | null; height: number | null; bytes: number; alt: string; author: string; created_at: number };
+
+export function sniffVideo(b: Uint8Array): "video/mp4" | "video/webm" | null {
+  if (Buffer.from(b.subarray(4, 8)).toString() === "ftyp") return "video/mp4";
+  if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return "video/webm";
+  return null;
+}
 
 export function sniff(b: Uint8Array): "image/jpeg" | "image/png" | "image/webp" | null {
   if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
@@ -27,9 +34,11 @@ export const toPhoto = (m: Pick<Media, "id" | "alt" | "author">): Photo => ({ id
 
 /** maxBytes: tải qua web giới hạn 15 MB; script nạp thư mục trên máy cho phép lớn hơn (ảnh panorama flycam) */
 export async function saveUpload(buf: Buffer, alt: string, author: string, by: number | null, maxBytes = MAX_UPLOAD): Promise<Media> {
+  const video = sniffVideo(buf);
+  if (video) return saveVideo(buf, video, alt, author, by);
   if (buf.length > maxBytes) throw new HttpError(413, "Ảnh quá 15 MB");
   const kind = sniff(buf);
-  if (!kind) throw new HttpError(400, "Chỉ nhận ảnh JPEG, PNG hoặc WebP");
+  if (!kind) throw new HttpError(400, "Chỉ nhận ảnh JPEG, PNG, WebP hoặc video MP4, WebM");
   alt = alt.trim();
   author = author.trim();
   if (!alt) throw new HttpError(400, "Chưa nhập mô tả ảnh (để người khiếm thị và Google hiểu ảnh)");
@@ -48,8 +57,20 @@ export async function saveUpload(buf: Buffer, alt: string, author: string, by: n
     if (e instanceof Error && /Input buffer|unsupported image|corrupt|bad seek|VipsJpeg|premature/i.test(e.message)) throw new HttpError(400, "File ảnh bị hỏng");
     if (!(e instanceof Error && /Cannot find module|sharp/i.test(e.message))) throw new HttpError(400, "Không đọc được ảnh");
   }
+  return store(out, mime === "image/webp" ? "webp" : mime === "image/png" ? "png" : "jpg", mime, width, height, alt, author, by);
+}
+
+/** Video giữ nguyên file (không nén lại trên máy chủ). Nên xuất MP4 H.264 trước khi tải lên. */
+function saveVideo(buf: Buffer, mime: "video/mp4" | "video/webm", alt: string, author: string, by: number | null) {
+  if (buf.length > MAX_VIDEO) throw new HttpError(413, "Video quá 300 MB. Nén lại hoặc đưa lên YouTube rồi dán link.");
+  alt = alt.trim();
+  if (!alt) throw new HttpError(400, "Chưa nhập mô tả video");
+  if (alt.length > 300 || author.length > 120) throw new HttpError(400, "Mô tả hoặc tác giả quá dài");
+  return store(buf, mime === "video/mp4" ? "mp4" : "webm", mime, null, null, alt, author.trim(), by);
+}
+
+function store(out: Buffer, ext: string, mime: string, width: number | null, height: number | null, alt: string, author: string, by: number | null): Media {
   const id = randomBytes(12).toString("base64url");
-  const ext = mime === "image/webp" ? "webp" : mime === "image/png" ? "png" : "jpg";
   const file = `${id}.${ext}`;
   mkdirSync(storageDir(), { recursive: true });
   const tmp = join(storageDir(), `.${file}.tmp`);
@@ -63,13 +84,16 @@ export async function saveUpload(buf: Buffer, alt: string, author: string, by: n
 export const getMedia = (id: string) => (/^[A-Za-z0-9_-]{8,40}$/.test(id) ? one<Media>("SELECT * FROM media WHERE id = ?", id) ?? null : null);
 export const listMedia = () => all<Media>("SELECT * FROM media ORDER BY created_at DESC");
 
+export const mediaPath = (m: Media) => join(storageDir(), m.file);
+
 export function readMediaFile(m: Media) {
-  const p = join(storageDir(), m.file);
+  const p = mediaPath(m);
   return existsSync(p) ? readFileSync(p) : null;
 }
 
 /** Bài nào đang dùng ảnh này (tìm trong JSON nội dung) */
-export const usedBy = (id: string) => all<{ grp: string; slug: string }>("SELECT grp, slug FROM content WHERE data LIKE ? OR en LIKE ?", `%/api/media/${id}"%`, `%/api/media/${id}"%`);
+// id luôn dài 16 ký tự nên không có chuyện id này là phần đầu của id khác; khớp cả ô ảnh ("…id") lẫn ảnh/video giữa bài ("(…id)")
+export const usedBy = (id: string) => all<{ grp: string; slug: string }>("SELECT grp, slug FROM content WHERE data LIKE ? OR en LIKE ?", `%/api/media/${id}%`, `%/api/media/${id}%`);
 
 export function deleteMedia(id: string) {
   const m = getMedia(id);

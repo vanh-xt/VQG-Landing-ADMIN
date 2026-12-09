@@ -12,6 +12,8 @@ import { useEffect, useRef, useState } from "react";
 import { fromDoc, safeHref, textLength, toDoc, type Mode, type PMNode } from "../lib/richtext";
 import { photoUrl } from "../shared/groups";
 import MediaPicker from "./MediaPicker";
+import { Video } from "./tiptap-video";
+import VideoDialog from "./VideoDialog";
 
 type Props = { mode: Mode; value: string | string[] | undefined; onChange: (v: string | string[]) => void; label: string; max: number; tone?: "en" };
 
@@ -24,6 +26,7 @@ const ICON = {
   list: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01",
   quote: "M7 7h4v4c0 3-2 5-4 6M14 7h4v4c0 3-2 5-4 6",
   image: "M4 5h16v14H4zM4 15l4-4 5 5M14 14l2-2 4 4M15.5 9h.01",
+  video: "M3 6h13v12H3zM16 10l5-3v10l-5-3",
   clear: "M6 6l12 12M7 4h10M12 4l-3 16",
   undo: "M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3",
   redo: "m15 14 5-5-5-5M20 9H9a5 5 0 0 0 0 10h3",
@@ -48,6 +51,7 @@ function Btn({ on, onClick, label, children, disabled }: { on?: boolean; onClick
 
 function Toolbar({ editor, mode }: { editor: Editor; mode: Mode }) {
   const [picking, setPicking] = useState(false);
+  const [videoOpen, setVideoOpen] = useState(false);
   const s = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -72,7 +76,7 @@ function Toolbar({ editor, mode }: { editor: Editor; mode: Mode }) {
   };
   if (mode === "plain") {
     return (
-      <div className="flex items-center gap-0.5 border-b border-line px-1.5 py-1">
+      <div className="sticky top-[85px] z-10 flex items-center gap-0.5 border-b border-line bg-white px-1.5 py-1">
         <Btn label="Hoàn tác (Ctrl+Z)" disabled={!s.undo} onClick={() => editor.chain().focus().undo().run()}><I d={ICON.undo} /></Btn>
         <Btn label="Làm lại (Ctrl+Y)" disabled={!s.redo} onClick={() => editor.chain().focus().redo().run()}><I d={ICON.redo} /></Btn>
         <span className="ml-2 text-[11px] text-ink/40">Đoạn văn thường · Enter để xuống đoạn mới</span>
@@ -80,7 +84,7 @@ function Toolbar({ editor, mode }: { editor: Editor; mode: Mode }) {
     );
   }
   return (
-    <div className="flex flex-wrap items-center gap-0.5 border-b border-line px-1.5 py-1">
+    <div className="sticky top-[85px] z-10 flex flex-wrap items-center gap-0.5 border-b border-line bg-white px-1.5 py-1">
       <Btn label="Đậm (Ctrl+B)" on={s.bold} onClick={() => editor.chain().focus().toggleBold().run()}><b>B</b></Btn>
       <Btn label="Nghiêng (Ctrl+I)" on={s.italic} onClick={() => editor.chain().focus().toggleItalic().run()}><i className="font-serif">I</i></Btn>
       <Btn label="Chèn / sửa link" on={s.link} onClick={setLink}><I d={ICON.link} /></Btn>
@@ -91,12 +95,22 @@ function Toolbar({ editor, mode }: { editor: Editor; mode: Mode }) {
           <Btn label="Danh sách gạch đầu dòng" on={s.ul} onClick={() => editor.chain().focus().toggleBulletList().run()}><I d={ICON.list} /></Btn>
           <Btn label="Trích dẫn" on={s.quote} onClick={() => editor.chain().focus().toggleBlockquote().run()}><I d={ICON.quote} /></Btn>
           <Btn label="Chèn ảnh" onClick={() => setPicking(true)}><I d={ICON.image} /></Btn>
+          <Btn label="Chèn video" onClick={() => setVideoOpen(true)}><I d={ICON.video} /></Btn>
         </>
       )}
       <span className="mx-1 h-4 w-px bg-line" />
       <Btn label="Bỏ định dạng" onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}><I d={ICON.clear} /></Btn>
       <Btn label="Hoàn tác (Ctrl+Z)" disabled={!s.undo} onClick={() => editor.chain().focus().undo().run()}><I d={ICON.undo} /></Btn>
       <Btn label="Làm lại (Ctrl+Y)" disabled={!s.redo} onClick={() => editor.chain().focus().redo().run()}><I d={ICON.redo} /></Btn>
+      {videoOpen && (
+        <VideoDialog
+          onClose={() => setVideoOpen(false)}
+          onInsert={(v) => {
+            setVideoOpen(false);
+            editor.chain().focus().setVideo(v).createParagraphNear().run();
+          }}
+        />
+      )}
       {picking && (
         <MediaPicker
           onClose={() => setPicking(false)}
@@ -134,7 +148,7 @@ export default function RichEditor({ mode, value, onChange, label, max, tone }: 
         italic: mode === "plain" ? false : {},
         link: mode === "plain" ? false : { openOnClick: false, autolink: true, isAllowedUri: (u) => !!safeHref(u) },
       }),
-      ...(mode === "article" ? [Image.configure({ inline: false })] : []),
+      ...(mode === "article" ? [Image.configure({ inline: false }), Video] : []),
     ],
     content: toDoc(mode, value),
     editorProps: {
@@ -163,7 +177,7 @@ export default function RichEditor({ mode, value, onChange, label, max, tone }: 
   }, [value, editor, mode]);
 
   return (
-    <div className={`overflow-hidden rounded-lg border border-line focus-within:border-moss-deep focus-within:ring-2 focus-within:ring-moss/40 ${tone === "en" ? "bg-sky-50/40" : "bg-white"}`}>
+    <div className={`rounded-lg border border-line focus-within:border-moss-deep focus-within:ring-2 focus-within:ring-moss/40 ${tone === "en" ? "bg-sky-50/40" : "bg-white"}`}>
       {editor && <Toolbar editor={editor} mode={mode} />}
       <EditorContent editor={editor} />
       <div className="flex justify-between border-t border-line px-3 py-1 text-[11px]">

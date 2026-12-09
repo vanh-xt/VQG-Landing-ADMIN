@@ -4,7 +4,8 @@
  *   **đậm**   *nghiêng*   [chữ](https://… hoặc /đường-dẫn)
  *   inline : một chuỗi, các đoạn cách nhau một dòng trống
  *   plain  : mảng đoạn văn, không định dạng
- *   article: mảng khối – đoạn, "## tiêu đề", "- mục danh sách", "> trích dẫn", "![mô tả](ảnh)"
+ *   article: mảng khối – đoạn, "## tiêu đề", "- mục danh sách", "> trích dẫn", "![mô tả](ảnh)",
+ *            "!video[chú thích](video)" – file .mp4/.webm (thư viện hoặc https) hoặc link YouTube
  * File này không import gì để chạy được cả ở trình duyệt lẫn máy chủ.
  */
 export type Mode = "inline" | "plain" | "article";
@@ -33,6 +34,19 @@ const decodeSafe = (s: string) => {
 export function safeSrc(s: unknown): string | null {
   if (typeof s !== "string") return null;
   return /^https:\/\/[^\s)]+$/.test(s) || /^\/[^\s)/][^\s)]*$/.test(s) ? s : null;
+}
+
+const YT = /^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})(?:[?&#][^\s)]*)?$/;
+/** Mã video YouTube (11 ký tự) nếu là link YouTube */
+export const youtubeId = (s: string) => s.match(YT)?.[1] ?? null;
+
+/** Video trong bài: thư viện (/api/media/…), file trong web (/videos/….mp4), https …mp4/webm, hoặc YouTube */
+export function safeVideo(s: unknown): string | null {
+  if (typeof s !== "string") return null;
+  if (youtubeId(s)) return s;
+  if (/^\/api\/media\/[\w-]+$/.test(s)) return s;
+  if (/^(\/[^\s)/][^\s)]*|https:\/\/[^\s)]+)\.(mp4|webm|m4v)(\?[^\s)]*)?$/i.test(s)) return s;
+  return null;
 }
 
 /* ---------- chữ gọn → Tiptap ---------- */
@@ -78,6 +92,11 @@ export function toDoc(mode: Mode, value: string | string[] | undefined | null): 
         content.push({ type: "bulletList", content: items });
       } else if (b.startsWith("> ")) content.push({ type: "blockquote", content: [para(b.slice(2))] });
       else {
+        const vid = b.match(/^!video\[([^\]]*)\]\(([^\s)]+)\)$/);
+        if (vid && safeVideo(vid[2])) {
+          content.push({ type: "video", attrs: { src: vid[2], caption: vid[1] } });
+          continue;
+        }
         const img = b.match(/^!\[([^\]]*)\]\(([^\s)]+)\)$/);
         if (img && safeSrc(img[2])) content.push({ type: "image", attrs: { src: img[2], alt: img[1] } });
         else content.push(para(b));
@@ -139,6 +158,11 @@ export function fromDoc(mode: Mode, doc: PMNode): string | string[] {
       case "blockquote": {
         const t = (n.content ?? []).map((p) => inlineOf(p.content, marks)).filter(Boolean).join(" ");
         if (t) blocks.push(mode === "article" ? `> ${t}` : t);
+        break;
+      }
+      case "video": {
+        const src = safeVideo(n.attrs?.src);
+        if (mode === "article" && src) blocks.push(`!video[${String(n.attrs?.caption ?? "").replace(/[[\]\n]/g, " ").trim()}](${src})`);
         break;
       }
       case "image": {
