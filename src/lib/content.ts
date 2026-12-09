@@ -5,7 +5,7 @@
  *   - ghi một bản lịch sử.
  */
 import { all, db, one, run, tx } from "../db";
-import { GROUPS, PAGE_GRP, SETTINGS, SETTINGS_GRP, SETTINGS_SLUG, groupById, pageFields, slugify, type Field } from "../shared/groups";
+import { GROUPS, PAGE_GRP, SETTINGS, SETTINGS_GRP, groupById, pageFields, slugify, type Field } from "../shared/groups";
 import { PAGE_DEFS } from "../shared/pages-def";
 import { HttpError } from "./http";
 import { dataSchema, enSchema } from "./schema";

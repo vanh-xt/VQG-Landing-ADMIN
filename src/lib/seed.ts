@@ -3,7 +3,7 @@
  * trừ khi force (xoá sạch nội dung + lịch sử rồi nạp lại).
  */
 import { db, run, tx, one } from "../db";
-import { PAGE_GRP, SETTINGS_GRP, SETTINGS_SLUG, slugify } from "../shared/groups";
+import { SETTINGS_GRP, SETTINGS_SLUG, slugify } from "../shared/groups";
 import { kvSet, pruneEn, saveItem } from "./content";
 
 type Obj = Record<string, unknown>;
@@ -59,7 +59,7 @@ export function seedFromWeb(w: WebData, { force = false } = {}) {
     add("tin-tuc", w.NEWS, "title");
     add("loai-chim", w.SPECIES, "name");
     add("bao-ton", w.CONSERVATION_WORK, "title");
-    void PAGE_GRP; // trang: để trống = web dùng chữ mặc định trong pages-def
+    // trang (trang-web/*): không nạp – ô trống thì web dùng chữ mặc định trong pages-def
     return { skipped: false, count: n + 1 };
   });
 }

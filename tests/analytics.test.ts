@@ -2,7 +2,7 @@ import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { freshDb, req, cookieOf } from "./helpers";
 import { createUser } from "../src/lib/auth";
-import { track, rollup, summary, deviceOf } from "../src/lib/analytics";
+import { rollup, summary, deviceOf } from "../src/lib/analytics";
 import { all, run } from "../src/db";
 import { vnDay } from "../src/lib/salt";
 import * as Track from "../src/app/api/public/track/route";
